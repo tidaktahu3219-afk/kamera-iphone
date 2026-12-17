@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kamera</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--y:#FFD60A;--r:#FF3B30;--g:rgba(60,60,62,.72)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Roboto,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+#topbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;position:relative;flex:none}
+.ic{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.ic svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic.on svg{stroke:var(--y)}
+#flashIc.on svg{fill:var(--y)}
+#chev svg{transition:transform .2s}
+#chev.open svg{transform:rotate(180deg)}
+#flashRow{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:none;background:var(--g);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:999px;padding:4px;z-index:3;white-space:nowrap}
+#flashRow.show{display:flex}
+#flashRow button{padding:8px 16px;border-radius:999px;font-size:14px;font-weight:500}
+#flashRow button.sel{background:#fff;color:#000}
+#vf{flex:1;min-height:0;position:relative;border-radius:14px;overflow:hidden;background:#111;margin:0 0 0}
+#cam{width:100%;height:100%;object-fit:cover;transform:scaleX(var(--mx,1)) scale(var(--z,1));transition:transform .25s}
+#fs{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .05s}
+#pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:7px;font-size:13px;font-weight:600;display:none}
+#pill.live{display:block;background:var(--y);color:#000}
+#pill.vid{display:block;background:var(--r);color:#fff}
+#zoom{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(0,0,0,.35);padding:4px;border-radius:999px}
+#zoom button{width:34px;height:34px;border-radius:50%;font-size:12px;font-weight:600;background:rgba(0,0,0,.35)}
+#zoom button.sel{color:var(--y);background:rgba(0,0,0,.6);width:40px;height:40px;margin:-3px 0;font-size:13px}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:1.5;font-size:15px}
+#modes{height:44px;display:flex;align-items:center;justify-content:center;gap:26px;flex:none;margin-top:6px}
+#modes button{font-size:13px;font-weight:600;letter-spacing:.06em;color:#fff}
+#modes button.sel{color:var(--y)}
+#ctrl{height:100px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;flex:none}
+#thumb,#flip{width:50px;height:50px;border-radius:50%;background:var(--g);overflow:hidden;display:flex;align-items:center;justify-content:center}
+#thumb{border-radius:10px}
+#thumb img{width:100%;height:100%;object-fit:cover}
+#flip svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;position:relative}
+#shutter i{position:absolute;inset:3px;border-radius:50%;background:#fff;transition:all .15s}
+#shutter:active i{transform:scale(.9)}
+#shutter.video i{background:var(--r)}
+#shutter.recording i{inset:20px;border-radius:7px;background:var(--r)}
+#shutter:disabled{opacity:.5}
+#gal{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#gh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-weight:600}
+#gh button{color:var(--y);font-weight:500}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:start}
+.cell{position:relative;aspect-ratio:1;background:#1c1c1e;display:block}
+.cell img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{position:absolute;left:5px;bottom:5px;background:rgba(0,0,0,.55);font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px}
+.empty{grid-column:1/-1;text-align:center;opacity:.6;padding:60px 0}
+#view{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:6;padding:16px}
+#view img,#view video{max-width:100%;max-height:76%;border-radius:12px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{background:var(--g);padding:10px 18px;border-radius:999px;font-size:15px;text-decoration:none;color:#fff;display:inline-block}
+.btn.y{background:var(--y);color:#000;font-weight:600}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <button class="ic" id="flashIc" aria-label="Flash"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></button>
+  <button class="ic" id="chev" aria-label="Menu flash"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+  <button class="ic" id="liveIc" aria-label="Live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="9.5" stroke-dasharray="1.5 3"/></svg></button>
+  <div id="flashRow">
+    <button data-f="0" class="sel">Mati</button>
+    <button data-f="1">Nyala</button>
+    <button data-f="2">Kedip 2×</button>
+  </div>
+</div>
+
+<div id="vf">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="fs"></div>
+  <div id="pill"></div>
+  <div id="zoom"><button data-z="1" class="sel">1×</button><button data-z="2">2×</button></div>
+  <div id="msg"></div>
+</div>
+
+<div id="modes">
+  <button id="mVideo">VIDEO</button>
+  <button id="mFoto" class="sel">FOTO</button>
+</div>
+
+<div id="ctrl">
+  <button id="thumb" aria-label="Galeri"></button>
+  <button id="shutter" aria-label="Ambil"><i></i></button>
+  <button id="flip" aria-label="Ganti kamera"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg></button>
+</div>
+
+<div id="gal">
+  <div id="gh"><span>Galeri</span><button id="galClose">Selesai</button></div>
+  <div id="grid"></div>
+</div>
+<div id="view"></div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var cam=$('cam'),fs=$('fs'),msg=$('msg'),pill=$('pill'),shutter=$('shutter');
+  var stream=null,track=null,facing='environment',mode='foto',flashMode=0,liveOn=false;
+  var zoom=1,busy=false,hasTorch=false,recorder=null,timerId=null,shots=[];
+  var FL=['Mati','Nyala','Kedip 2×'];
+  var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+
+  async function start(){
+    if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    msg.style.display='none';
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    }catch(e){
+      msg.style.display='flex';
+      msg.textContent='Kamera tidak bisa dibuka. Izinkan akses kamera di browser. Halaman ini harus dibuka lewat https:// atau localhost, bukan langsung dari file.';
+      return;
+    }
+    track=stream.getVideoTracks()[0];
+    cam.srcObject=stream;
+    cam.style.setProperty('--mx',facing==='user'?-1:1);
+    try{hasTorch=!!(track.getCapabilities&&track.getCapabilities().torch)}catch(e){hasTorch=false}
+  }
+
+  async function setFlash(on){
+    if(hasTorch&&track){
+      try{await track.applyConstraints({advanced:[{torch:on}]});return}catch(e){hasTorch=false}
+    }
+    fs.style.opacity=on?'0.95':'0';
+  }
+
+  function grab(){
+    var vw=cam.videoWidth,vh=cam.videoHeight,sw=vw/zoom,sh=vh/zoom;
+    var c=document.createElement('canvas');c.width=sw;c.height=sh;
+    var x=c.getContext('2d');
+    if(facing==='user'){x.translate(sw,0);x.scale(-1,1)}
+    x.drawImage(cam,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,sw,sh);
+    return c.toDataURL('image/jpeg',0.92);
+  }
+
+  function record(onStopped){
+    if(typeof MediaRecorder==='undefined')return null;
+    var chunks=[],r;
+    try{r=new MediaRecorder(stream)}catch(e){return null}
+    r.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    r.onstop=function(){
+      var type=r.mimeType||'video/webm';
+      onStopped(chunks.length?{url:URL.createObjectURL(new Blob(chunks,{type:type})),ext:type.indexOf('mp4')>-1?'mp4':'webm'}:null);
+    };
+    r.start();
+    return r;
+  }
+
+  async function blink2(capture){
+    for(var i=0;i<2;i++){
+      await setFlash(true);
+      if(i===1){await sleep(120);if(capture)capture();await sleep(80)}else await sleep(200);
+      await setFlash(false);
+      if(i===0)await sleep(160);
+    }
+  }
+
+  async function takePhoto(){
+    busy=true;shutter.disabled=true;
+    var photo=null,clipP=null;
+    if(liveOn){
+      pill.className='live';pill.textContent='LIVE';
+      clipP=new Promise(function(res){var r=record(res);if(!r)res(null);else setTimeout(function(){if(r.state!=='inactive')r.stop()},2500)});
+    }
+    if(flashMode===2){await blink2(function(){photo=grab()})}
+    else if(flashMode===1){await setFlash(true);await sleep(250);photo=grab();if(!liveOn)await setFlash(false)}
+    else photo=grab();
+    var clip=clipP?await clipP:null;
+    if(liveOn)await setFlash(false);
+    pill.className='';
+    add({photo:photo,clip:clip});
+    $('vf').animate([{filter:'brightness(2)'},{filter:'brightness(1)'}],{duration:220});
+    busy=false;shutter.disabled=false;
+  }
+
+  async function toggleVideo(){
+    if(recorder){recorder.stop();return}
+    busy=true;shutter.disabled=true;
+    if(flashMode===2)await blink2(null);
+    else if(flashMode===1)await setFlash(true);
+    var thumb=grab(),t0=Date.now();
+    recorder=record(async function(v){
+      recorder=null;clearInterval(timerId);pill.className='';
+      shutter.classList.remove('recording');
+      await setFlash(false);
+      if(v)add({photo:thumb,clip:v,video:true});
+    });
+    if(!recorder){await setFlash(false);busy=false;shutter.disabled=false;return}
+    shutter.classList.add('recording');
+    pill.className='vid';pill.textContent='0:00';
+    timerId=setInterval(function(){
+      var s=Math.floor((Date.now()-t0)/1000);
+      pill.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    },250);
+    busy=false;shutter.disabled=false;
+  }
+
+  function add(s){
+    shots.unshift(s);
+    $('thumb').innerHTML='<img alt="" src="'+s.photo+'">';
+  }
+
+  function openGal(){
+    var g=$('grid');g.innerHTML='';
+    if(!shots.length)g.innerHTML='<div class="empty">Belum ada foto atau video</div>';
+    shots.forEach(function(s,i){
+      var b=document.createElement('button');b.className='cell';
+      b.innerHTML='<img alt="" src="'+s.photo+'">'+(s.video?'<span class="tag">VIDEO</span>':(s.clip?'<span class="tag">LIVE</span>':''));
+      b.onclick=function(){openView(i)};
+      g.appendChild(b);
+    });
+    $('gal').style.display='flex';
+  }
+
+  function openView(i){
+    var s=shots[i],v=$('view');
+    v.innerHTML='';
+    var media;
+    if(s.video){media=document.createElement('video');media.src=s.clip.url;media.controls=true;media.playsInline=true;media.autoplay=true}
+    else{media=document.createElement('img');media.src=s.photo}
+    v.appendChild(media);
+    var acts=document.createElement('div');acts.className='acts';v.appendChild(acts);
+    function btn(t,cls,fn){var b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=t;b.onclick=fn;acts.appendChild(b);return b}
+    if(s.clip&&!s.video){
+      var pb=btn('▶ Putar Live','y',function(){
+        var vid=document.createElement('video');vid.src=s.clip.url;vid.autoplay=true;vid.playsInline=true;vid.muted=true;vid.controls=true;
+        v.replaceChild(vid,v.firstChild);pb.style.display='none';
+      });
+    }
+    var a=document.createElement('a');a.className='btn';a.textContent='Simpan';
+    a.href=s.video?s.clip.url:s.photo;a.download=(s.video?'video-':'foto-')+Date.now()+(s.video?'.'+s.clip.ext:'.jpg');
+    acts.appendChild(a);
+    if(s.clip&&!s.video){
+      var a2=document.createElement('a');a2.className='btn';a2.textContent='Simpan klip Live';
+      a2.href=s.clip.url;a2.download='live-'+Date.now()+'.'+s.clip.ext;acts.appendChild(a2);
+    }
+    btn('Hapus','',function(){
+      shots.splice(i,1);v.style.display='none';
+      $('thumb').innerHTML=shots.length?'<img alt="" src="'+shots[0].photo+'">':'';
+      openGal();
+    });
+    btn('Tutup','',function(){v.style.display='none'});
+    v.style.display='flex';
+  }
+
+  function updFlashIcon(){$('flashIc').classList.toggle('on',flashMode>0)}
+
+  $('chev').onclick=function(){$('flashRow').classList.toggle('show');this.classList.toggle('open')};
+  $('flashIc').onclick=function(){
+    flashMode=(flashMode+1)%3;syncFlash();
+  };
+  function syncFlash(){
+    document.querySelectorAll('#flashRow button').forEach(function(b){b.classList.toggle('sel',+b.dataset.f===flashMode)});
+    updFlashIcon();
+  }
+  document.querySelectorAll('#flashRow button').forEach(function(b){
+    b.onclick=function(){flashMode=+b.dataset.f;syncFlash();$('flashRow').classList.remove('show');$('chev').classList.remove('open')};
+  });
+  $('liveIc').onclick=function(){
+    if(mode==='video')return;
+    liveOn=!liveOn;this.classList.toggle('on',liveOn);
+  };
+  document.querySelectorAll('#zoom button').forEach(function(b){
+    b.onclick=function(){
+      zoom=+b.dataset.z;cam.style.setProperty('--z',zoom);
+      document.querySelectorAll('#zoom button').forEach(function(x){x.classList.toggle('sel',x===b)});
+    };
+  });
+  function setMode(m){
+    if(recorder)return;
+    mode=m;
+    $('mFoto').classList.toggle('sel',m==='foto');
+    $('mVideo').classList.toggle('sel',m==='video');
+    shutter.classList.toggle('video',m==='video');
+    $('liveIc').style.opacity=m==='video'?.35:1;
+  }
+  $('mFoto').onclick=function(){setMode('foto')};
+  $('mVideo').onclick=function(){setMode('video')};
+  $('flip').onclick=function(){if(recorder)return;facing=facing==='user'?'environment':'user';start()};
+  $('thumb').onclick=openGal;
+  $('galClose').onclick=function(){$('gal').style.display='none'};
+  shutter.onclick=function(){
+    if(!stream||(busy&&!recorder))return;
+    if(mode==='foto')takePhoto();else toggleVideo();
+  };
+
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    msg.style.display='flex';msg.textContent='Browser ini tidak mendukung akses kamera.';
+  }else start();
+})();
+</script>
+</body>
+</html>
